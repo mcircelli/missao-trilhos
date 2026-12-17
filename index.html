@@ -7,6 +7,7 @@
 </style></head><body><main>
 <header class="top"><div><div class="eyebrow">DESAFIO DE MOBILIDADE</div><div class="title">MISSÃO TRILHOS 🚆</div><div class="sub">Vila Clarice ⇄ São Paulo-Morumbi</div></div><div class="score"><strong id="points">0</strong><span>PONTOS</span></div></header>
 <div class="switch"><button id="outBtn" class="active" onclick="setDirection('out')">➡️ IDA</button><button id="backBtn" onclick="setDirection('back')">⬅️ VOLTA</button></div>
+<button class="action secondary" style="width:100%;margin:0 0 12px" onclick="resetJourney()">↻ Resetar percurso completo</button>
 <section class="card"><div class="routehead"><div class="linebadge yellow" id="lineIcon">7</div><div><strong id="lineName">Linha 7–Rubi</strong><small id="direction">Sentido Palmeiras-Barra Funda</small></div></div><div class="progress"><div id="progressbar"></div></div><div class="progressrow"><span id="progressText">0 de 17 estações concluídas</span><span id="percent">0%</span></div></section>
 <section class="card"><div class="nextlabel">SEU PRÓXIMO DESTINO</div><div class="nextstation" id="nextStation">Vila Clarice</div><div class="hint" id="nextHint">Confirme quando chegar à estação para avançar na missão.</div><button class="action" id="arriveBtn" onclick="markArrived()">📍 CHEGUEI NESTA ESTAÇÃO</button><button class="action secondary" style="margin-top:10px" onclick="undoLast()">↩ Desfazer última estação</button></section>
 <section class="card"><div class="gpsrow"><div><strong>📡 Localização GPS</strong><div class="gpsinfo"><span class="gpsdot" id="gpsdot"></span><span id="gpsstatus">GPS desligado</span></div></div><button class="gpsbtn" onclick="toggleGPS()" id="gpsbtn">Ativar GPS</button></div><div class="gpsinfo" id="gpsdetail">O GPS mostra sua posição aproximada. Em estações subterrâneas, o sinal pode falhar; confirme manualmente a estação em que chegou.</div><div id="coords" class="gpsinfo"></div></section>
@@ -35,6 +36,25 @@ function saveState(){
 const $=id=>document.getElementById(id);
 function setDirection(d){dir=d;saveState();$('outBtn').classList.toggle('active',d==='out');$('backBtn').classList.toggle('active',d==='back');render()}function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
 function render(){const r=routes[dir],p=progress[dir],done=p>=r.length,cur=r[Math.min(p,r.length-1)];$('points').textContent=points;$('lineName').textContent=done?'Missão concluída':cur[1];$('direction').textContent=done?'Parabéns!':cur[2];$('lineIcon').textContent=done?'✓':(cur[3]==='blue'?'7':cur[3]==='red'?'3':'4');$('lineIcon').className='linebadge '+(done?'green':cur[3]);$('nextStation').textContent=done?'Você chegou! 🎉':cur[0];$('nextHint').textContent=done?'Você completou todo o percurso. Pode trocar de sentido para iniciar a volta.':(cur[2].startsWith('Transferência')?'Atenção: aqui você troca de linha. Siga as placas para a linha indicada.':`Linha: ${cur[1]}. ${cur[2]}.`);$('arriveBtn').disabled=done;$('arriveBtn').style.opacity=done?'.5':'1';$('arriveBtn').textContent=done?'🏁 PERCURSO CONCLUÍDO':'📍 CHEGUEI NESTA ESTAÇÃO';$('progressbar').style.width=(p/r.length*100)+'%';$('progressText').textContent=`${p} de ${r.length} estações concluídas`;$('percent').textContent=Math.round(p/r.length*100)+'%';$('stops').innerHTML=r.map((s,i)=>`<div class="stop ${i<p?'done':''} ${i===p?'current':''}"><div class="dot">${i<p?'✓':i+1}</div><div><div class="stopname">${s[0]}</div><div class="stopmeta">${s[1]} · ${s[2]}</div></div><div class="stopstatus">${i<p?'CONCLUÍDA':i===p?'AGORA':'PENDENTE'}</div></div>`).join('');if(done){$('achievement').textContent='Explorador dos Trilhos!';$('achievementText').textContent='Percurso completo. Você desbloqueou a conquista de chegada.'}else if(p>=5){$('achievement').textContent='Bom ritmo!';$('achievementText').textContent='Você já avançou bastante. Continue seguindo as estações.'}else{$('achievement').textContent='Missão em andamento';$('achievementText').textContent=p?`Você já confirmou ${p} estação(ões).`:'Marque a primeira estação para iniciar sua jornada.'}}
+function resetJourney(){
+  if(!confirm('Tem certeza que deseja reiniciar todo o percurso? A ida, a volta e a pontuação serão zeradas.')) return;
+  progress={out:0,back:0};
+  points=0;
+  dir='out';
+  saveState();
+  if(gpsWatch!==null){
+    navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch=null;
+    $('gpsbtn').textContent='Ativar GPS';
+    $('gpsdot').classList.remove('on');
+    $('gpsstatus').textContent='GPS desligado';
+    $('coords').textContent='';
+  }
+  $('outBtn').classList.add('active');
+  $('backBtn').classList.remove('active');
+  render();
+  toast('↻ Percurso reiniciado!');
+}
 function markArrived(){let r=routes[dir];if(progress[dir]>=r.length)return;progress[dir]++;points+=10;saveState();let done=progress[dir]===r.length;render();toast(done?'🏆 Missão concluída! +10 pontos':'✅ Estação confirmada! +10 pontos')}function undoLast(){if(progress[dir]>0){progress[dir]--;points=Math.max(0,points-10);saveState();render();toast('Última estação desfeita')}else toast('Ainda não há estação para desfazer')}
 function toggleGPS(){if(!navigator.geolocation){toast('Este navegador não oferece geolocalização.');return}if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;$('gpsbtn').textContent='Ativar GPS';$('gpsdot').classList.remove('on');$('gpsstatus').textContent='GPS desligado';$('coords').textContent='';return}$('gpsbtn').textContent='Desativar GPS';$('gpsstatus').textContent='Buscando sua posição…';gpsWatch=navigator.geolocation.watchPosition(pos=>{let lat=pos.coords.latitude,lon=pos.coords.longitude,acc=Math.round(pos.coords.accuracy);$('gpsdot').classList.add('on');$('gpsstatus').textContent='Localização atualizada';$('coords').textContent=`Precisão aproximada: ${acc} m · ${lat.toFixed(5)}, ${lon.toFixed(5)} · `;$('coords').innerHTML+=`<a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${lat},${lon}">Abrir no Google Maps ↗</a>`},err=>{$('gpsstatus').textContent=err.code===1?'Permissão de localização negada':'Não foi possível obter o GPS';$('gpsdetail').textContent='Verifique a permissão de localização do Safari e tente novamente. Para usar GPS, abra esta página por HTTPS.'},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})}render();
 </script></body></html>
